@@ -100,6 +100,12 @@ class FakeSeerr:
         if route == ("GET", "/auth/me"):
             return httpx.Response(200, json={"id": 1, "displayName": "santi"})
         if route == ("GET", "/search"):
+            # Seerr refuses a "+" for a space in the query.
+            if b"+" in request.url.query:
+                return httpx.Response(
+                    400,
+                    json={"message": "Parameter 'query' must be url encoded. Its value may not contain reserved characters."},
+                )
             return httpx.Response(200, json={"page": 1, "totalPages": 2, "totalResults": 30, "results": self.search_results})
         if m := re.fullmatch(r"/movie/(\d+)/ratingscombined", path):
             return httpx.Response(200, json={"rt": {"criticsScore": 96, "audienceScore": 96}, "imdb": {"criticsScore": 8.6}})

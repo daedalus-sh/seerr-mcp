@@ -8,7 +8,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "seerr-mcp";
-  version = "0.3.0";
+  version = "0.3.1";
   pyproject = true;
 
   src = lib.fileset.toSource {

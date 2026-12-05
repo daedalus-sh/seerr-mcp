@@ -203,3 +203,13 @@ def test_errors_are_typed(fake: FakeSeerr) -> None:
     )
     with pytest.raises(AuthFailed):
         run(Requests(wrong).search({"query": "x"}))
+
+
+def test_a_query_with_spaces_and_signs_reaches_seerr_whole(fake: FakeSeerr) -> None:
+    """Seerr refuses "+" for a space, so the query goes percent-encoded, and
+    comes out the other side as it was typed."""
+    _, s = make(fake)
+    run(s.search({"query": "spirited away & co + más?"}))
+    method, path, params, _ = fake.calls[-1]
+    assert (method, path) == ("GET", "/search")
+    assert params == {"query": "spirited away & co + más?", "page": "1"}

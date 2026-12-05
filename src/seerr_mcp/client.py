@@ -7,6 +7,7 @@ in Seerr's own page would be."""
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -66,7 +67,10 @@ class Seerr:
         return None
 
     async def get(self, path: str, **params: Any) -> Any:
-        return await self._send("GET", path, params={k: v for k, v in params.items() if v is not None})
+        # The query string is written here, with a space as %20: httpx writes
+        # it as "+", which Seerr refuses ("must be url encoded").
+        query = urlencode({k: v for k, v in params.items() if v is not None}, quote_via=quote)
+        return await self._send("GET", f"{path}?{query}" if query else path)
 
     async def post(self, path: str, body: dict[str, Any]) -> Any:
         return await self._send("POST", path, json=body)
