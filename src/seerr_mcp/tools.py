@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import jsonschema
 from mcp import types
 
 from .service import ISSUE_TYPES, REQUEST_FILTERS, Requests
@@ -31,10 +32,10 @@ def _schema(props: dict[str, Any], required: list[str] | None = None) -> dict[st
 def _ann(title: str, read_only: bool, destructive: bool, idempotent: bool, open_world: bool = False) -> types.ToolAnnotations:
     return types.ToolAnnotations(
         title=title,
-        readOnlyHint=read_only,
-        destructiveHint=destructive,
-        idempotentHint=idempotent,
-        openWorldHint=open_world,
+        read_only_hint=read_only,
+        destructive_hint=destructive,
+        idempotent_hint=idempotent,
+        open_world_hint=open_world,
     )
 
 
@@ -45,6 +46,12 @@ READ = dict(read_only=True, destructive=False, idempotent=True)
 class ToolSpec:
     tool: types.Tool
     call: Callable[[Requests, dict[str, Any]], Awaitable[dict[str, Any]]]
+    validator: jsonschema.protocols.Validator
+
+    def problem(self, arguments: dict[str, Any]) -> str | None:
+        """What is wrong with the arguments by the tool's input schema, or None when they fit."""
+        err = jsonschema.exceptions.best_match(self.validator.iter_errors(arguments))
+        return None if err is None else err.message
 
 
 def _tool(
@@ -54,7 +61,10 @@ def _tool(
     annotations: types.ToolAnnotations,
     call: Callable[[Requests, dict[str, Any]], Awaitable[dict[str, Any]]],
 ) -> ToolSpec:
-    return ToolSpec(types.Tool(name=name, description=description, inputSchema=schema, annotations=annotations), call)
+    validator = jsonschema.validators.validator_for(schema)
+    validator.check_schema(schema)
+    tool = types.Tool(name=name, description=description, input_schema=schema, annotations=annotations)
+    return ToolSpec(tool, call, validator(schema))
 
 
 TOOLS: list[ToolSpec] = [
